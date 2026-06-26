@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+{% block title %}今天吃什么 - 广东美食智能推荐系统{% endblock %}
+{% block head %}
+<style>
+    .customer-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+    }
+    .summary-card {
+        min-height: 132px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px;
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .summary-card.highlight {
+        border-color: #bfdbfe;
+        background: #f8fbff;
+    }
+    .summary-label {
+        color: var(--muted);
+        font-size: 13px;
+    }
+    .summary-title {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+    .summary-desc,
+    .recommend-reason {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+    .dish-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+    }
+    .taste-empty {
+        color: var(--muted);
+        padding: 22px 0;
+    }
+    @media (max-width: 900px) {
+        .customer-summary { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-title">
+    <div>
+        <h1>今天吃什么</h1>
+        <p>{{ user.user_name }}，系统会结合你的历史评分、口味偏好和新鲜感需求，主动推荐适合今天午餐的菜品。</p>
+    </div>
+    <div>
+        <a class="btn btn-secondary" href="/profile">个人中心</a>
+        <a class="btn btn-secondary" href="/dishes">菜品检索</a>
+    </div>
+</div>
+
+<section class="panel">
+    <h2 class="section-title">今日午餐决策</h2>
+    <div class="customer-summary" id="userSummary"></div>
+</section>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">我的口味偏好</h2>
+    <div class="grid grid-4">
+        <div class="form-row">
+            <label>偏好菜系</label>
+            <input id="prefCategories" placeholder="早茶点心,经典烧腊">
+        </div>
+        <div class="form-row">
+            <label>最低评分</label>
+            <select id="prefMinRating">
+                <option value="5">5 分</option>
+                <option value="4">4 分</option>
+                <option value="3">3 分</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label>用餐场景</label>
+            <select id="prefScene">
+                <option value="早餐">早餐</option>
+                <option value="午餐">午餐</option>
+                <option value="晚餐">晚餐</option>
+                <option value="下午茶">下午茶</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label>操作</label>
+            <button class="btn" onclick="savePreferences()">保存偏好</button>
+        </div>
+    </div>
+</section>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">
+        推荐引擎
+        <span class="section-note">偏爱经典菜 / 长尾新菜品 / 隐式反馈加权 / 主动推荐排序</span>
+    </h2>
+    <div class="grid grid-4" id="algorithmFlow"></div>
+</section>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">
+        个性化推荐列表
+        <span class="section-note">经典满意度与新鲜感并重，帮助老用户减少午餐选择成本</span>
+    </h2>
+    <div class="grid grid-2">
+        <div>
+            <h3 class="section-title">偏爱经典菜推荐</h3>
+            <div class="card-list" id="alsList"></div>
+        </div>
+        <div>
+            <h3 class="section-title">长尾新菜品探索 <span id="longTailAnchor" class="section-note"></span></h3>
+            <div class="card-list" id="longTailList"></div>
+        </div>
+        <div>
+            <h3 class="section-title">相似口味拓展 <span id="itemAnchor" class="section-note"></span></h3>
+            <div class="card-list" id="itemList"></div>
+        </div>
+        <div>
+            <h3 class="section-title">偏好菜系未尝 <span id="categoryAnchor" class="section-note"></span></h3>
+            <div class="card-list" id="categoryList"></div>
+        </div>
+    </div>
+</section>
+
+<div class="grid grid-2" style="margin-top:16px;">
+    <section class="panel">
+        <h2 class="section-title">我的反馈与评分历史</h2>
+        <div class="grid grid-4" id="actionSummary"></div>
+        <h3 class="section-title" style="margin-top:18px;">最近评分</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>菜品</th><th>分类</th><th>评分</th><th>评论</th></tr></thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <h2 class="section-title">我的口味画像</h2>
+        <div id="tasteChart" class="chart"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[ch]));
+}
+
+function metric(title, value) {
+    return `<section class="panel"><div class="metric-title">${escapeHtml(title)}</div><div class="metric-value">${escapeHtml(value)}</div></section>`;
+}
+
+function summaryCard(label, title, desc, highlight = false) {
+    return `
+        <section class="summary-card${highlight ? ' highlight' : ''}">
+            <div class="summary-label">${escapeHtml(label)}</div>
+            <div class="summary-title">${escapeHtml(title || '暂无推荐')}</div>
+            <div class="summary-desc">${escapeHtml(desc || '')}</div>
+        </section>
+    `;
+}
+
+function normalizeItems(group) {
+    if (Array.isArray(group)) {
+        return group;
+    }
+    return (group && Array.isArray(group.items)) ? group.items : [];
+}
+
+function renderCards(targetId, items, scoreLabel, reasonBuilder) {
+    const target = document.getElementById(targetId);
+    const rows = normalizeItems(items);
+    if (rows.length === 0) {
+        target.innerHTML = '<div class="section-note">暂无符合条件的推荐，调整偏好后可重新生成。</div>';
+        return;
+    }
+    target.innerHTML = rows.map(item => {
+        const mealName = item.meal_name || '';
+        const category = item.category || '未分类';
+        const type = item.recommend_type || '';
+        const reason = reasonBuilder ? reasonBuilder(item) : '';
+        return `
+            <a class="dish-card" href="/dish/${encodeURIComponent(mealName)}">
+                <div class="dish-name">${escapeHtml(mealName)}</div>
+                <div>
+                    <span class="pill">${escapeHtml(category)}</span>
+                    ${type ? `<span class="pill">${escapeHtml(type)}</span>` : ''}
+                </div>
+                <div style="margin-top:10px;">${escapeHtml(scoreLabel)}: <span class="score">${escapeHtml(item.score ?? '-')}</span></div>
+                ${reason ? `<div class="recommend-reason">${escapeHtml(reason)}</div>` : ''}
+                <div class="dish-actions">
+                    <button class="btn btn-secondary" type="button" data-action-type="like" data-meal-name="${escapeHtml(mealName)}">点赞</button>
+                    <button class="btn btn-secondary" type="button" data-action-type="favorite" data-meal-name="${escapeHtml(mealName)}">收藏</button>
+                </div>
+            </a>
+        `;
+    }).join('');
+}
+
+function renderUserSummary(d) {
+    const als = normalizeItems(d.als)[0];
+    const longTail = normalizeItems(d.long_tail)[0];
+    const itemBased = normalizeItems(d.item_based)[0];
+    const prefs = d.preferences || {};
+    const actions = d.action_summary || {};
+    const categories = (prefs.categories || []).join('、') || (d.category_based && d.category_based.anchor) || '待设置';
+    const longTailReviews = longTail && longTail.review_count ? `评价人数 ${longTail.review_count}，` : '';
+    document.getElementById('userSummary').innerHTML = [
+        summaryCard(
+            '偏爱经典菜',
+            als ? als.meal_name : '根据高评分历史生成',
+            als ? `预测评分 ${als.score}，用于维持熟悉口味的满意度。` : '历史评分不足时会使用偏好菜系进行补充。',
+            true
+        ),
+        summaryCard(
+            '长尾新菜品',
+            longTail ? longTail.meal_name : '暂无小众高分菜品',
+            longTail ? `${longTailReviews}${longTail.category || '未分类'}，用于缓解口味疲劳。` : '可降低最低评分或补充偏好菜系后再试。'
+        ),
+        summaryCard(
+            '口味锚点',
+            categories,
+            `当前场景 ${prefs.scene || '午餐'}，最低评分 ${prefs.min_rating || 4} 分。`
+        ),
+        summaryCard(
+            '反馈信号',
+            `${actions.like || 0}赞 / ${actions.favorite || 0}藏`,
+            `已浏览 ${actions.browse || 0} 次；${itemBased ? `相似拓展基于 ${d.item_based.anchor || itemBased.meal_name}。` : '互动越多推荐越准。'}`
+        )
+    ].join('');
+}
+
+function renderTasteChart(history) {
+    const chartEl = document.getElementById('tasteChart');
+    const counts = {};
+    (history || []).forEach(row => {
+        const category = row.category || '未分类';
+        counts[category] = (counts[category] || 0) + 1;
+    });
+    const data = Object.entries(counts).map(([name, value]) => ({ name, value }));
+    if (data.length === 0) {
+        chartEl.innerHTML = '<div class="taste-empty">暂无评分历史，系统会先依据偏好设置推荐。</div>';
+        return;
+    }
+    const chart = echarts.init(chartEl);
+    chart.setOption({
+        tooltip: { trigger: 'item' },
+        legend: { bottom: 0 },
+        series: [{
+            type: 'pie',
+            radius: ['38%', '68%'],
+            data
+        }]
+    });
+}
+
+function loadRecommendations() {
+    fetch('/api/customer/recommendations').then(r => r.json()).then(d => {
+        renderUserSummary(d);
+        renderCards('alsList', d.als, '预测评分', item => `系统判断你可能继续满意，适合今天稳妥下单。`);
+        renderCards('longTailList', d.long_tail, '口碑评分', item => `评价人数 ${item.review_count || '较少'}，属于可尝鲜的长尾菜品。`);
+        renderCards('itemList', d.item_based, '相似度', item => `与你高评分菜品 ${d.item_based.anchor || ''} 口味相近。`);
+        renderCards('categoryList', d.category_based, '口碑评分', item => `符合你偏好的 ${d.category_based.anchor || item.category || '菜系'}，且尚未出现在最近评分中。`);
+        document.getElementById('itemAnchor').textContent = d.item_based && d.item_based.anchor ? `基于 ${d.item_based.anchor}` : '';
+        document.getElementById('categoryAnchor').textContent = d.category_based && d.category_based.anchor ? `偏好 ${d.category_based.anchor}` : '';
+        document.getElementById('longTailAnchor').textContent = d.long_tail && d.long_tail.anchor ? `围绕 ${d.long_tail.anchor}` : '';
+        document.getElementById('algorithmFlow').innerHTML = (d.algorithm_flow || []).map(item => `
+            <section class="panel"><strong>${escapeHtml(item.name)}</strong><p class="section-note">${escapeHtml(item.desc)}</p></section>
+        `).join('');
+        document.getElementById('actionSummary').innerHTML = [
+            metric('浏览', d.action_summary.browse || 0),
+            metric('点赞', d.action_summary.like || 0),
+            metric('收藏', d.action_summary.favorite || 0),
+            metric('评论', d.action_summary.comment || 0)
+        ].join('');
+        document.getElementById('prefCategories').value = (d.preferences.categories || []).join(',');
+        document.getElementById('prefMinRating').value = d.preferences.min_rating || 4;
+        document.getElementById('prefScene').value = d.preferences.scene || '午餐';
+        document.getElementById('historyBody').innerHTML = (d.history || []).map(row => `
+            <tr>
+                <td>${escapeHtml(row.meal_name)}</td>
+                <td>${escapeHtml(row.category)}</td>
+                <td><span class="score">${escapeHtml(row.rating)}</span></td>
+                <td>${escapeHtml(row.review || '')}</td>
+            </tr>
+        `).join('');
+        renderTasteChart(d.history || []);
+    });
+}
+
+function savePreferences() {
+    fetch('/api/customer/preferences', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            categories: document.getElementById('prefCategories').value,
+            min_rating: document.getElementById('prefMinRating').value,
+            scene: document.getElementById('prefScene').value
+        })
+    }).then(r => r.json()).then(() => loadRecommendations());
+}
+
+function sendAction(mealName, actionType) {
+    fetch('/api/customer/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({meal_name: mealName, action_type: actionType})
+    }).then(r => r.json()).then(() => loadRecommendations());
+}
+
+document.addEventListener('click', event => {
+    const button = event.target.closest('[data-action-type]');
+    if (!button) {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    sendAction(button.dataset.mealName, button.dataset.actionType);
+});
+
+loadRecommendations();
+</script>
+{% endblock %}

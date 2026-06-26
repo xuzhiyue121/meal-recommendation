@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}菜品浏览 - 广东美食智能推荐系统{% endblock %}
+{% block content %}
+<div class="page-title">
+    <div>
+        <h1>菜品浏览</h1>
+        <p>查看菜品评分、分类和评价人数，点击菜名进入详情。</p>
+    </div>
+    {% if user and user.role == 'customer' %}
+    <a class="btn btn-secondary" href="/customer">返回订餐人端</a>
+    {% endif %}
+</div>
+
+<section class="panel">
+    <div class="form-row" style="max-width:360px;">
+        <label>搜索菜品或分类</label>
+        <input id="searchInput" placeholder="输入关键词">
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>菜品名称</th><th>菜系分类</th><th>平均评分</th><th>评价人数</th></tr>
+            </thead>
+            <tbody id="dishTable"></tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let dishes = [];
+function render(rows) {
+    document.getElementById('dishTable').innerHTML = rows.map(dish => `
+        <tr>
+            <td><a href="/dish/${encodeURIComponent(dish.name)}">${dish.name}</a></td>
+            <td>${dish.category}</td>
+            <td><span class="score">${dish.avg_rating}</span></td>
+            <td>${dish.count}</td>
+        </tr>
+    `).join('');
+}
+fetch('/api/all_dishes').then(res => res.json()).then(data => {
+    dishes = data;
+    render(dishes);
+});
+document.getElementById('searchInput').addEventListener('input', event => {
+    const keyword = event.target.value.trim().toLowerCase();
+    if (!keyword) {
+        render(dishes);
+        return;
+    }
+    render(dishes.filter(item =>
+        item.name.toLowerCase().includes(keyword) ||
+        item.category.toLowerCase().includes(keyword)
+    ));
+});
+</script>
+{% endblock %}

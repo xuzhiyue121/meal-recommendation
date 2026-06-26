@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}菜品详情 - 广东美食智能推荐系统{% endblock %}
+{% block content %}
+<div class="page-title">
+    <div>
+        <h1 id="dishName">菜品详情</h1>
+        <p><span id="dishCategory"></span> · <span id="dishCount"></span> 人评分</p>
+    </div>
+    <a class="btn btn-secondary" href="/dishes">返回菜品浏览</a>
+</div>
+
+<div class="grid grid-2">
+    <section class="panel">
+        <h2 class="section-title">评分概览</h2>
+        <div class="metric-title">平均评分</div>
+        <div class="metric-value score" id="dishRating">0.0</div>
+        <h3 class="section-title" style="margin-top:22px;">用户评论</h3>
+        <div id="reviewList"></div>
+    </section>
+
+    <section class="panel">
+        <h2 class="section-title">详情与互动</h2>
+        {% if user and user.role == 'customer' %}
+        <div style="margin-bottom:14px;">
+            <button class="btn btn-secondary" onclick="sendAction('like')">点赞</button>
+            <button class="btn btn-secondary" onclick="sendAction('favorite')">收藏</button>
+        </div>
+        {% endif %}
+        <h3 class="section-title">相似菜品推荐</h3>
+        <div class="card-list" id="similarList"></div>
+    </section>
+</div>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">提交评价</h2>
+    {% if user and user.role == 'customer' %}
+    <div class="grid grid-3">
+        <div class="form-row">
+            <label>订餐人</label>
+            <input id="userName" value="{{ user.user_name }}" readonly>
+        </div>
+        <div class="form-row">
+            <label>评分</label>
+            <select id="ratingScore">
+                <option value="5">5 分</option>
+                <option value="4">4 分</option>
+                <option value="3">3 分</option>
+                <option value="2">2 分</option>
+                <option value="1">1 分</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label>操作</label>
+            <button class="btn" onclick="submitReview()">提交评价</button>
+        </div>
+    </div>
+    <div class="form-row">
+        <label>评论内容</label>
+        <textarea id="reviewText" rows="4" placeholder="请输入菜品口味、服务或复购意愿"></textarea>
+    </div>
+    {% else %}
+    <p class="section-note">请以订餐人身份登录后提交评价。</p>
+    <a class="btn" href="/login">去登录</a>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const encodedName = window.location.pathname.split('/dish/')[1];
+const mealName = decodeURIComponent(encodedName);
+
+function renderSimilar(items) {
+    const target = document.getElementById('similarList');
+    if (!items || items.length === 0) {
+        target.innerHTML = '<div class="section-note">暂无相似菜品数据</div>';
+        return;
+    }
+    target.innerHTML = items.map(item => `
+        <a class="dish-card" href="/dish/${encodeURIComponent(item.meal_name)}">
+            <div class="dish-name">${item.meal_name}</div>
+            <span class="pill">${item.category}</span>
+            <div style="margin-top:10px;">相似度 <span class="score">${item.similarity}</span></div>
+        </a>
+    `).join('');
+}
+
+fetch(`/api/dish_info/${encodedName}`).then(res => res.json()).then(data => {
+    if (data.error) {
+        document.getElementById('dishName').textContent = '未找到菜品';
+        return;
+    }
+    document.getElementById('dishName').textContent = data.name;
+    document.getElementById('dishCategory').textContent = data.category;
+    document.getElementById('dishCount').textContent = data.count;
+    document.getElementById('dishRating').textContent = data.avg_rating;
+    document.getElementById('reviewList').innerHTML = (data.reviews || []).length
+        ? data.reviews.map(review => `<div class="panel" style="padding:12px;margin-bottom:8px;">${review}</div>`).join('')
+        : '<div class="section-note">暂无评论</div>';
+    renderSimilar(data.similar);
+});
+
+function submitReview() {
+    const text = document.getElementById('reviewText').value.trim();
+    if (!text) {
+        alert('请填写评论内容');
+        return;
+    }
+    fetch('/api/submit_review', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            user_name: document.getElementById('userName').value,
+            meal_name: mealName,
+            rating: parseInt(document.getElementById('ratingScore').value, 10),
+            review: text
+        })
+    }).then(res => res.json()).then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || '提交失败');
+        }
+    });
+}
+
+function sendAction(actionType) {
+    fetch('/api/customer/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({meal_name: mealName, action_type: actionType})
+    }).then(res => res.json()).then(data => {
+        alert(data.success ? '操作成功' : (data.error || '操作失败'));
+    });
+}
+</script>
+{% endblock %}

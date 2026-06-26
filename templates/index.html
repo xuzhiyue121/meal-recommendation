@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>美食推荐系统 - 大数据分析平台</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stat-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            margin-top: 20px;
+        }
+        
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .table th,
+        .table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .table th {
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .table tr:hover {
+            background: #f5f5f5;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .badge-als {
+            background: #667eea;
+            color: white;
+        }
+        
+        .badge-popular {
+            background: #f093fb;
+            color: white;
+        }
+        
+        .rating-stars {
+            color: #ffa500;
+        }
+        
+        .footer {
+            text-align: center;
+            color: white;
+            padding: 20px;
+            margin-top: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 标题 -->
+        <div class="header">
+            <h1>🍽️ 美食推荐系统</h1>
+            <p>基于大数据处理引擎的智能推荐平台</p>
+        </div>
+        
+        <!-- 统计卡片 -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">{{ stats.total_records }}</div>
+                <div class="stat-label">总评分记录</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ stats.unique_users }}</div>
+                <div class="stat-label">独立用户数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ stats.unique_meals }}</div>
+                <div class="stat-label">独立美食数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ "%.2f"|format(stats.avg_rating) }}</div>
+                <div class="stat-label">平均评分</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ "%.4f"|format(stats.stddev_rating) }}</div>
+                <div class="stat-label">评分标准差</div>
+            </div>
+        </div>
+        
+        <!-- 内容区域 -->
+        <div class="content-grid">
+            <!-- 评分分布图表 -->
+            <div class="card">
+                <h2>📊 评分分布分析</h2>
+                <div id="ratingChart" class="chart-container"></div>
+            </div>
+            
+            <!-- 统计指标 -->
+            <div class="card">
+                <h2>📈 数据统计指标</h2>
+                <table class="table">
+                    <tr>
+                        <th>指标</th>
+                        <th>数值</th>
+                    </tr>
+                    <tr>
+                        <td>最高评分</td>
+                        <td><span class="rating-stars">⭐ {{ stats.max_rating }}</span></td>
+                    </tr>
+                    <tr>
+                        <td>最低评分</td>
+                        <td>{{ stats.min_rating }}</td>
+                    </tr>
+                    <tr>
+                        <td>平均评分</td>
+                        <td>{{ "%.2f"|format(stats.avg_rating) }}</td>
+                    </tr>
+                    <tr>
+                        <td>标准差</td>
+                        <td>{{ "%.4f"|format(stats.stddev_rating) }}</td>
+                    </tr>
+                    <tr>
+                        <td>数据量</td>
+                        <td>{{ stats.total_records }} 条</td>
+                    </tr>
+                </table>
+                
+                <h3 style="margin-top: 30px; color: #667eea;">📝 最近评论</h3>
+                <table class="table">
+                    <tr>
+                        <th>用户</th>
+                        <th>美食</th>
+                        <th>评分</th>
+                    </tr>
+                    {% for review in recent_reviews %}
+                    <tr>
+                        <td>{{ review.user_id[:10] }}...</td>
+                        <td>{{ review.meal_id }}</td>
+                        <td><span class="rating-stars">⭐ {{ review.rating }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+        </div>
+        
+        <!-- 推荐结果 -->
+        <div class="card">
+            <h2>🎯 推荐结果对比</h2>
+            
+            <h3 style="margin: 20px 0; color: #667eea;">
+                <span class="badge badge-als">ALS协同过滤</span>
+                推荐结果（Top 20）
+            </h3>
+            <table class="table">
+                <tr>
+                    <th>用户ID</th>
+                    <th>推荐美食</th>
+                    <th>预测评分</th>
+                </tr>
+                {% for rec in als_recs %}
+                <tr>
+                    <td>{{ rec.user_id[:15] }}...</td>
+                    <td>{{ rec.meal_id }}</td>
+                    <td><span class="rating-stars">⭐ {{ "%.2f"|format(rec.predicted_rating) }}</span></td>
+                </tr>
+                {% endfor %}
+            </table>
+            
+            <h3 style="margin: 30px 0 20px 0; color: #667eea;">
+                <span class="badge badge-popular">热门推荐</span>
+                （冷启动方案）
+            </h3>
+            <table class="table">
+                <tr>
+                    <th>排名</th>
+                    <th>美食ID</th>
+                    <th>平均评分</th>
+                </tr>
+                {% for rec in popular_recs %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ rec.meal_id }}</td>
+                    <td><span class="rating-stars">⭐ {{ "%.2f"|format(rec.predicted_rating) }}</span></td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        
+        <!-- 页脚 -->
+        <div class="footer">
+            <p>大数据课程设计 - 美食推荐系统</p>
+            <p>技术栈：Hadoop + Spark + Kafka + Flink + MySQL</p>
+        </div>
+    </div>
+    
+    <script>
+        // 初始化 ECharts
+        var ratingChart = echarts.init(document.getElementById('ratingChart'));
+        
+        var ratingOption = {
+            title: {
+                text: '用户评分分布',
+                left: 'center'
+            },
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: {
+                    type: 'shadow'
+                }
+            },
+            legend: {
+                data: ['评分数量'],
+                top: '10%'
+            },
+            xAxis: {
+                type: 'category',
+                data: {{ rating_labels | safe }},
+                name: '评分'
+            },
+            yAxis: {
+                type: 'value',
+                name: '数量'
+            },
+            series: [{
+                name: '评分数量',
+                type: 'bar',
+                data: {{ rating_values | safe }},
+                itemStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: '#667eea' },
+                        { offset: 1, color: '#764ba2' }
+                    ])
+                },
+                label: {
+                    show: true,
+                    position: 'top'
+                }
+            }]
+        };
+        
+        ratingChart.setOption(ratingOption);
+        
+        // 响应式调整
+        window.addEventListener('resize', function() {
+            ratingChart.resize();
+        });
+    </script>
+</body>
+</html>

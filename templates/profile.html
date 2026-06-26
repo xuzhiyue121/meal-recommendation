@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}个人中心 - 广东美食智能推荐系统{% endblock %}
+{% block content %}
+<div class="page-title">
+    <div>
+        <h1>个人中心</h1>
+        <p>用户资料、JWT 认证、偏好与行为记录。</p>
+    </div>
+    <a class="btn btn-secondary" href="/customer">返回用户端</a>
+</div>
+
+<div class="grid grid-2">
+    <section class="panel">
+        <h2 class="section-title">账户与权限</h2>
+        <table>
+            <tbody id="accountBody"></tbody>
+        </table>
+        <h3 class="section-title" style="margin-top:18px;">JWT 认证</h3>
+        <textarea id="jwtText" rows="5" readonly></textarea>
+        <button class="btn" style="margin-top:10px;" onclick="verifyJwt()">校验 JWT</button>
+        <p class="section-note" id="jwtResult"></p>
+    </section>
+
+    <section class="panel">
+        <h2 class="section-title">偏好设置</h2>
+        <table>
+            <tbody id="prefBody"></tbody>
+        </table>
+        <h3 class="section-title" style="margin-top:18px;">行为统计</h3>
+        <div class="grid grid-4" id="actionSummary"></div>
+    </section>
+</div>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">最近评分与评论</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>菜品</th><th>分类</th><th>评分</th><th>评论</th></tr></thead>
+            <tbody id="historyBody"></tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function metric(title, value) {
+    return `<section class="panel"><div class="metric-title">${title}</div><div class="metric-value">${value}</div></section>`;
+}
+
+fetch('/api/customer/profile').then(r => r.json()).then(d => {
+    document.getElementById('accountBody').innerHTML = [
+        ['角色', d.user.role],
+        ['用户ID', d.user.user_id],
+        ['用户名', d.user.user_name]
+    ].map(row => `<tr><th>${row[0]}</th><td>${row[1] || ''}</td></tr>`).join('');
+    document.getElementById('prefBody').innerHTML = [
+        ['偏好菜系', (d.preferences.categories || []).join('、')],
+        ['最低评分', d.preferences.min_rating],
+        ['用餐场景', d.preferences.scene]
+    ].map(row => `<tr><th>${row[0]}</th><td>${row[1] || ''}</td></tr>`).join('');
+    document.getElementById('actionSummary').innerHTML = [
+        metric('浏览', d.actions.browse || 0),
+        metric('点赞', d.actions.like || 0),
+        metric('收藏', d.actions.favorite || 0),
+        metric('评论', d.actions.comment || 0)
+    ].join('');
+    document.getElementById('jwtText').value = d.jwt || '';
+    document.getElementById('historyBody').innerHTML = (d.history || []).map(row => `
+        <tr><td>${row.meal_name}</td><td>${row.category}</td><td><span class="score">${row.rating}</span></td><td>${row.review || ''}</td></tr>
+    `).join('');
+});
+
+function verifyJwt() {
+    fetch('/api/auth/verify', {
+        headers: {'Authorization': `Bearer ${document.getElementById('jwtText').value}`}
+    }).then(r => r.json()).then(d => {
+        document.getElementById('jwtResult').textContent = d.valid ? 'JWT 校验通过，角色权限有效。' : 'JWT 校验失败。';
+    });
+}
+</script>
+{% endblock %}

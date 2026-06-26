@@ -1,0 +1,70 @@
+nohup: 忽略输入
+SK3010 meal recommendation web is running at http://0.0.0.0:5001
+ * Serving Flask app "app" (lazy loading)
+ * Environment: production
+   WARNING: This is a development server. Do not use it in a production deployment.
+   Use a production WSGI server instead.
+ * Debug mode: off
+ * Running on http://0.0.0.0:5001/ (Press CTRL+C to quit)
+192.168.100.1 - - [26/Jun/2026 05:31:26] "[37mGET /login HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:31:29] "[32mPOST /login HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:31:29] "[32mGET /dashboard HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:31:29] "[37mGET /admin HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:31:30] "[37mGET /api/admin/categories HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:31:30] "[37mGET /api/admin/dishes?q= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:31:30] "[37mGET /api/admin/dashboard HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:46:52] "[32mGET /logout HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:46:52] "[37mGET /login HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:48:27] "[32mPOST /login HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:48:27] "[37mGET /customer HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:48:29] "[37mGET /api/customer/recommendations HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:48:41] "[37mGET /profile HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:48:41] "[37mGET /api/customer/profile HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:48:52] "[37mGET /customer HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:48:53] "[37mGET /api/customer/recommendations HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:01] "[37mPOST /api/customer/action HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:03] "[37mGET /api/customer/recommendations HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:03] "[37mGET /dish/山水豆腐花_1575 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:03] "[37mGET /api/dish_info/山水豆腐花_1575 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:16] "[37mPOST /api/submit_review HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:16] "[37mGET /dish/山水豆腐花_1575 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:17] "[37mGET /api/dish_info/山水豆腐花_1575 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:23] "[37mGET /dishes HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:23] "[37mGET /api/all_dishes HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:26] "[37mGET /customer HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:49:27] "[37mGET /api/customer/recommendations HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:24] "[37mGET /dish/干蒸烧卖_857 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:24] "[37mGET /api/dish_info/干蒸烧卖_857 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:31] "[37mGET /dishes HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:31] "[37mGET /api/all_dishes HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:32] "[37mGET /customer HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:34] "[37mGET /api/customer/recommendations HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:50:53] "[32mGET /logout HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:50:53] "[37mGET /login HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:51:00] "[32mPOST /login HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:51:00] "[32mGET /dashboard HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:51:01] "[37mGET /merchant HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:51:02] "[37mGET /api/merchant/dashboard HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:51:03] "[37mGET /api/merchant/dish_report HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:52:58] "[37mGET /api/merchant/reviews?page=1&page_size=20&q=太棒了&category= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:53:12] "[37mGET /api/merchant/reviews?page=1&page_size=20&q=鸡&category= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:53:41] "[32mGET /logout HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:53:41] "[37mGET /login HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:53:42] "[32mPOST /login HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:53:42] "[32mGET /dashboard HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:53:42] "[37mGET /admin HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:53:43] "[37mGET /api/admin/categories HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:53:44] "[37mGET /api/admin/dishes?q= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:53:44] "[37mGET /api/admin/dashboard HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:36] "[37mDELETE /api/admin/dish/肠粉_621 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:37] "[37mGET /api/admin/dishes?q= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:37] "[37mGET /api/admin/dashboard HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:37] "[37mDELETE /api/admin/dish/山水豆腐花 HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:38] "[37mGET /api/admin/dishes?q= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:38] "[37mGET /api/admin/dashboard HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:39] "[37mGET /admin HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:40] "[37mGET /api/admin/categories HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:41] "[37mGET /api/admin/dishes?q= HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:41] "[37mGET /api/admin/dashboard HTTP/1.1[0m" 200 -
+192.168.100.1 - - [26/Jun/2026 05:55:53] "[32mGET /logout HTTP/1.1[0m" 302 -
+192.168.100.1 - - [26/Jun/2026 05:55:54] "[37mGET /login HTTP/1.1[0m" 200 -

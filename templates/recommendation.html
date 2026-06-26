@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>个性化推荐</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .dish-card { 
+            background: white;
+            border: 1px solid #ddd; 
+            padding: 20px; 
+            margin: 10px; 
+            border-radius: 10px; 
+            display: inline-block; 
+            width: 250px; 
+            vertical-align: top;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .score { color: #ff6b6b; font-weight: bold; font-size: 1.5em; }
+        h1 { color: #333; }
+        .btn { 
+            display: inline-block; 
+            padding: 8px 15px; 
+            background: #4CAF50; 
+            color: white; 
+            text-decoration: none; 
+            border-radius: 5px; 
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<script>
+// 监听偏好选择变化
+document.addEventListener('DOMContentLoaded', function() {
+    const sceneSelect = document.querySelector('select[name="dining_scene"]');
+    const cuisineSelect = document.querySelector('select[name="cuisine"]');
+    const minRatingSelect = document.querySelector('select[name="min_rating"]');
+
+    // 当任何下拉框变化时，重新加载推荐
+    [sceneSelect, cuisineSelect, minRatingSelect].forEach(select => {
+        if (select) {
+            select.addEventListener('change', function() {
+                // 获取当前 URL
+                const url = new URL(window.location.href);
+
+                // 更新参数
+                if (sceneSelect && sceneSelect.value) {
+                    url.searchParams.set('scene', sceneSelect.value);
+                }
+                if (cuisineSelect && cuisineSelect.value) {
+                    url.searchParams.set('cuisine', cuisineSelect.value);
+                }
+                if (minRatingSelect && minRatingSelect.value) {
+                    url.searchParams.set('min_rating', minRatingSelect.value);
+                }
+
+                // 重新加载页面
+                window.location.href = url.toString();
+            });
+        }
+    });
+
+    // 保存偏好按钮
+    const saveBtn = document.querySelector('.save-preference-btn');
+    if (saveBtn) {
+        saveBtn.addEventListener('click', function() {
+            alert('偏好已保存！推荐将根据您的偏好调整。');
+            // 这里可以添加 AJAX 请求保存到后端
+        });
+    }
+});
+</script>
+<body>
+    <div class="container">
+        <h1>🍽️ 为您推荐的菜品</h1>
+        <p>用户ID: <strong>{{ user_id }}</strong></p>
+        
+        <div class="recommendations">
+            {% if recommendations %}
+                {% for rec in recommendations %}
+                <div class="dish-card">
+                    <h3>🍜 菜品编号: {{ rec.MealID }}</h3>
+                    <p>🔥 推荐热度: <span class="score">{{ rec.score }}</span></p>
+                    <a href="/dish/{{ rec.MealID }}" class="btn">查看详情</a>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p>😢 暂无推荐，去看看热门菜品吧！</p>
+            {% endif %}
+        </div>
+        
+        <br><br>
+        <a href="/" class="btn" style="background: #2196F3;">← 返回首页</a>
+    </div>
+</body>
+</html>

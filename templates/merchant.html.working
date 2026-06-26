@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}商家端 - 广东美食智能推荐系统{% endblock %}
+{% block content %}
+<div class="page-title">
+    <div>
+        <h1>商家端</h1>
+        <p>面向商家的菜品经营、评分口碑和用户反馈分析。</p>
+    </div>
+    <a class="btn btn-secondary" href="/dishes">查看菜品库</a>
+</div>
+
+<div class="grid grid-4" id="merchantStats"></div>
+
+<div class="grid grid-2" style="margin-top:16px;">
+    <section class="panel">
+        <h2 class="section-title">菜系经营表现</h2>
+        <div id="merchantCategoryChart" class="chart"></div>
+    </section>
+    <section class="panel">
+        <h2 class="section-title">最新 12 条反馈 <span class="section-note">全量评价见下方分页表</span></h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>用户</th><th>菜品</th><th>评分</th><th>评论</th></tr></thead>
+                <tbody id="latestReviewBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="grid grid-2" style="margin-top:16px;">
+    <section class="panel">
+        <h2 class="section-title">高口碑菜品</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>菜品</th><th>分类</th><th>评分</th><th>评价数</th></tr></thead>
+                <tbody id="topDishBody"></tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <h2 class="section-title">待优化菜品</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>菜品</th><th>分类</th><th>评分</th><th>评价数</th></tr></thead>
+                <tbody id="lowDishBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">
+        全量评价明细
+        <span class="section-note" id="reviewPageInfo">按页展示 38384 条评价，不一次性渲染全部记录</span>
+    </h2>
+    <div class="grid grid-4">
+        <div class="form-row">
+            <label>关键词</label>
+            <input id="reviewKeyword" placeholder="用户、菜品或评论">
+        </div>
+        <div class="form-row">
+            <label>菜系分类</label>
+            <select id="reviewCategory">
+                <option value="">全部分类</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label>每页条数</label>
+            <select id="reviewPageSize">
+                <option value="20">20 条</option>
+                <option value="50">50 条</option>
+                <option value="100">100 条</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label>操作</label>
+            <button class="btn" onclick="loadReviews(1)">查询评价</button>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>ID</th><th>用户</th><th>菜品</th><th>分类</th><th>评分</th><th>评论</th><th>时间</th></tr></thead>
+            <tbody id="reviewDetailBody"></tbody>
+        </table>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="loadReviews(reviewState.page - 1)">上一页</button>
+        <button class="btn btn-secondary" onclick="loadReviews(reviewState.page + 1)">下一页</button>
+        <span class="section-note" id="reviewPager"></span>
+    </div>
+</section>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">行为日志</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>角色</th><th>动作</th><th>对象</th><th>时间</th></tr></thead>
+            <tbody id="behaviorLogBody"></tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const reviewState = { page: 1, pages: 1 };
+
+function metric(title, value) {
+    return `<section class="panel"><div class="metric-title">${title}</div><div class="metric-value">${value}</div></section>`;
+}
+
+function rows(items, columns) {
+    return items.map(item => `
+        <tr>${columns.map(col => `<td>${col(item)}</td>`).join('')}</tr>
+    `).join('');
+}
+
+function loadReviews(page) {
+    const targetPage = Math.min(Math.max(page || 1, 1), reviewState.pages || 1);
+    const params = new URLSearchParams({
+        page: targetPage,
+        page_size: document.getElementById('reviewPageSize').value,
+        q: document.getElementById('reviewKeyword').value,
+        category: document.getElementById('reviewCategory').value
+    });
+    fetch(`/api/merchant/reviews?${params}`).then(r => r.json()).then(d => {
+        reviewState.page = d.page;
+        reviewState.pages = d.pages || 1;
+        document.getElementById('reviewPageInfo').textContent = `共 ${d.total} 条评价，当前按 ${d.page_size} 条/页分页展示`;
+        document.getElementById('reviewPager').textContent = `第 ${d.page} / ${d.pages || 1} 页`;
+        document.getElementById('reviewDetailBody').innerHTML = rows(d.items || [], [
+            item => item.id,
+            item => item.user_name || '',
+            item => `<a href="/dish/${encodeURIComponent(item.meal_name)}">${item.meal_name}</a>`,
+            item => item.category || '',
+            item => `<span class="score">${item.rating}</span>`,
+            item => item.review || '',
+            item => item.review_time || ''
+        ]);
+    });
+}
+
+fetch('/api/merchant/dashboard').then(r => r.json()).then(d => {
+    const s = d.summary;
+    document.getElementById('merchantStats').innerHTML = [
+        metric('菜品数量', s.dish_count),
+        metric('评价总数', s.review_count),
+        metric('服务用户数', s.customer_count),
+        metric('平均评分', s.avg_rating)
+    ].join('');
+
+    document.getElementById('reviewCategory').innerHTML += d.category_stats.map(item => `
+        <option value="${item.category}">${item.category}</option>
+    `).join('');
+
+    document.getElementById('topDishBody').innerHTML = rows(d.top_dishes, [
+        item => `<a href="/dish/${encodeURIComponent(item.meal_name)}">${item.meal_name}</a>`,
+        item => item.category,
+        item => `<span class="score">${item.avg_rating}</span>`,
+        item => item.review_count
+    ]);
+    document.getElementById('lowDishBody').innerHTML = rows(d.low_dishes, [
+        item => `<a href="/dish/${encodeURIComponent(item.meal_name)}">${item.meal_name}</a>`,
+        item => item.category,
+        item => `<span class="score">${item.avg_rating}</span>`,
+        item => item.review_count
+    ]);
+    document.getElementById('latestReviewBody').innerHTML = rows(d.latest_reviews, [
+        item => item.user_name,
+        item => item.meal_name,
+        item => `<span class="score">${item.rating}</span>`,
+        item => item.review || ''
+    ]);
+    document.getElementById('behaviorLogBody').innerHTML = rows(d.behavior_logs || [], [
+        item => item.role || '',
+        item => item.action,
+        item => item.target || '',
+        item => item.created_at || ''
+    ]);
+
+    const chart = echarts.init(document.getElementById('merchantCategoryChart'));
+    chart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: 40, right: 20, top: 20, bottom: 70 },
+        xAxis: { type: 'category', data: d.category_stats.map(x => x.category), axisLabel: { rotate: 25 } },
+        yAxis: { type: 'value' },
+        series: [
+            { name: '评价数', type: 'bar', data: d.category_stats.map(x => x.review_count), color: '#2563eb' },
+            { name: '平均评分', type: 'line', yAxisIndex: 0, data: d.category_stats.map(x => x.avg_rating), color: '#b45309' }
+        ]
+    });
+    loadReviews(1);
+});
+</script>
+{% endblock %}

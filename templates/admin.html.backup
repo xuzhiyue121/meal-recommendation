@@ -1,0 +1,273 @@
+﻿{% extends "base.html" %}
+{% block title %}管理端 - 广东美食智能推荐系统{% endblock %}
+{% block content %}
+<div class="page-title">
+    <div>
+        <h1>管理端</h1>
+        <p>分类管理、美食条目 CRUD、封面上传、账户权限和系统监控。</p>
+    </div>
+</div>
+
+<div class="grid grid-3" id="adminCounts"></div>
+
+<div class="grid grid-4" id="metricHighlights" style="margin-top:16px;"></div>
+
+<div class="grid grid-2" style="margin-top:16px;">
+    <section class="panel">
+        <h2 class="section-title">账户与权限</h2>
+        <table>
+            <tbody id="deployBody"></tbody>
+        </table>
+        <h3 class="section-title" style="margin-top:18px;">JWT 认证</h3>
+        <button class="btn" onclick="verifyJwt()">校验当前令牌</button>
+        <p class="section-note" id="jwtResult"></p>
+    </section>
+    <section class="panel">
+        <h2 class="section-title">推荐模型状态</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>类型</th><th>数量</th><th>平均分</th><th>最近生成时间</th></tr></thead>
+                <tbody id="modelBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="grid grid-2" style="margin-top:16px;">
+    <section class="panel">
+        <h2 class="section-title">推荐评价指标 <span class="section-note">测试集泛化指标 + 训练拟合指标</span></h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>指标</th><th>数值</th><th>说明</th><th>更新时间</th></tr></thead>
+                <tbody id="metricBody"></tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <h2 class="section-title">实时窗口统计样例 <span class="section-note">PySpark 60 秒窗口统计结果</span></h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>窗口开始</th><th>菜品ID</th><th>评价数</th><th>平均分</th><th>用户数</th></tr></thead>
+                <tbody id="windowBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">分类管理</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>分类</th><th>菜品数</th><th>评价数</th><th>平均评分</th></tr></thead>
+            <tbody id="categoryBody"></tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel" style="margin-top:16px;">
+    <h2 class="section-title">美食条目 CRUD 与封面上传</h2>
+    <div class="grid grid-4">
+        <div class="form-row">
+            <label>菜品名称</label>
+            <input id="dishNameInput" placeholder="例如：烧鸡_253">
+        </div>
+        <div class="form-row">
+            <label>分类</label>
+            <input id="dishCategoryInput" placeholder="广府农家菜">
+        </div>
+        <div class="form-row">
+            <label>封面地址</label>
+            <input id="coverUrlInput" placeholder="https://...">
+        </div>
+        <div class="form-row">
+            <label>状态</label>
+            <select id="dishStatusInput">
+                <option value="上架">上架</option>
+                <option value="下架">下架</option>
+            </select>
+        </div>
+    </div>
+    <button class="btn" onclick="saveDish()">保存条目</button>
+    <button class="btn btn-secondary" onclick="uploadCover()">封面上传</button>
+    <div class="form-row" style="max-width:360px;margin-top:18px;">
+        <label>检索菜品</label>
+        <input id="dishSearchInput" placeholder="输入菜名或分类" oninput="loadDishes()">
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>菜品</th><th>分类</th><th>评分</th><th>评价数</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="dishBody"></tbody>
+        </table>
+    </div>
+</section>
+
+<div class="grid grid-2" style="margin-top:16px;">
+    <section class="panel">
+        <h2 class="section-title">全局数据可视化</h2>
+        <div id="adminCategoryChart" class="chart"></div>
+    </section>
+    <section class="panel">
+        <h2 class="section-title">行为日志</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>角色</th><th>动作</th><th>对象</th><th>时间</th></tr></thead>
+                <tbody id="logBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function metric(title, value) {
+    return `<section class="panel"><div class="metric-title">${title}</div><div class="metric-value">${value}</div></section>`;
+}
+
+function metricCard(title, value, note) {
+    return `<section class="panel"><div class="metric-title">${title}</div><div class="metric-value">${value}</div><div class="section-note" style="margin-top:8px;">${note || ''}</div></section>`;
+}
+
+function loadDashboard() {
+    fetch('/api/admin/dashboard').then(r => r.json()).then(d => {
+        const c = d.counts;
+        document.getElementById('adminCounts').innerHTML = [
+            metric('评分记录', c.ratings),
+            metric('用户映射', c.users),
+            metric('菜品映射', c.meals),
+            metric('ALS推荐', c.als_recommendations),
+            metric('用户推荐表', c.user_recommendations),
+            metric('菜品相似表', c.item_recommendations)
+        ].join('');
+
+        const metrics = d.recommendation_metrics || [];
+        const metricMap = Object.fromEntries(metrics.map(row => [row.metric_name, row]));
+        document.getElementById('metricHighlights').innerHTML = [
+            metricCard('测试集 R2', metricMap.TUNED_TEST_R2 ? metricMap.TUNED_TEST_R2.metric_value : '--', '严格留出测试集，反映泛化能力'),
+            metricCard('训练拟合 R2', metricMap.TUNED_FIT_R2 ? metricMap.TUNED_FIT_R2.metric_value : '--', 'ALS 在训练集上的拟合结果'),
+            metricCard('测试集 RMSE', metricMap.TUNED_TEST_RMSE ? metricMap.TUNED_TEST_RMSE.metric_value : '--', '预测误差越低越好'),
+            metricCard('NDCG@10', metricMap['NDCG@10'] ? metricMap['NDCG@10'].metric_value : '--', '排序质量指标，越高越好')
+        ].join('');
+
+        const preferredOrder = [
+            'RMSE',
+            'MAE',
+            'R2',
+            'NDCG@10',
+            'ALS_COVERAGE',
+            'ITEMCF_COVERAGE',
+            'POPULAR_COVERAGE',
+            'TUNED_TEST_RMSE',
+            'TUNED_TEST_MAE',
+            'TUNED_TEST_R2',
+            'TUNED_FIT_R2',
+            'TUNED_RANK',
+            'TUNED_REGPARAM'
+        ];
+        const sortedMetrics = preferredOrder.map(key => metrics.find(row => row.metric_name === key)).filter(Boolean).concat(
+            metrics.filter(row => !preferredOrder.includes(row.metric_name))
+        );
+        document.getElementById('metricBody').innerHTML = sortedMetrics.map(row => `
+            <tr><td>${row.metric_name}</td><td><span class="score">${row.metric_value}</span></td><td>${row.detail || ''}</td><td>${row.updated_at || ''}</td></tr>
+        `).join('') || '<tr><td colspan="4">暂未生成指标，请运行 evaluate_recommendation_metrics.py</td></tr>';
+        document.getElementById('windowBody').innerHTML = (d.window_stats || []).map(row => `
+            <tr><td>${row.window_start || ''}</td><td>${row.meal_id || ''}</td><td>${row.review_count}</td><td><span class="score">${row.avg_rating}</span></td><td>${row.user_count}</td></tr>
+        `).join('') || '<tr><td colspan="5">暂未生成窗口统计，请运行 streaming_window_analysis.py</td></tr>';
+        document.getElementById('deployBody').innerHTML = [
+            ['开发框架', d.framework],
+            ['部署模式', d.deploy_mode],
+            ['数据库', d.database],
+            ['数据库主机', d.host],
+            ['Web端口', d.port],
+            ['访问方式', 'Windows Chrome 浏览器访问 Linux + Docker 服务']
+        ].map(row => `<tr><th>${row[0]}</th><td>${row[1]}</td></tr>`).join('');
+        document.getElementById('logBody').innerHTML = (d.behavior_logs || []).map(row => `
+            <tr><td>${row.role || ''}</td><td>${row.action}</td><td>${row.target || ''}</td><td>${row.created_at || ''}</td></tr>
+        `).join('');
+        const chart = echarts.init(document.getElementById('adminCategoryChart'));
+        chart.setOption({
+            tooltip: { trigger: 'axis' },
+            grid: { left: 50, right: 20, top: 20, bottom: 60 },
+            xAxis: { type: 'category', data: d.category_stats.map(x => x.category), axisLabel: { rotate: 20 } },
+            yAxis: { type: 'value' },
+            series: [{ name: '评价数', type: 'bar', data: d.category_stats.map(x => x.review_count), color: '#047857' }]
+        });
+    });
+}
+
+function loadCategories() {
+    fetch('/api/admin/categories').then(r => r.json()).then(rows => {
+        document.getElementById('categoryBody').innerHTML = rows.map(row => `
+            <tr><td>${row.category}</td><td>${row.dish_count}</td><td>${row.review_count}</td><td><span class="score">${row.avg_rating}</span></td></tr>
+        `).join('');
+    });
+}
+
+function loadDishes() {
+    const q = encodeURIComponent(document.getElementById('dishSearchInput').value || '');
+    fetch(`/api/admin/dishes?q=${q}`).then(r => r.json()).then(rows => {
+        document.getElementById('dishBody').innerHTML = rows.map(row => `
+            <tr>
+                <td>${row.meal_name}</td>
+                <td>${row.category}</td>
+                <td><span class="score">${row.avg_rating}</span></td>
+                <td>${row.review_count}</td>
+                <td>${row.status}</td>
+                <td>
+                    <button class="btn btn-secondary" onclick="fillDish('${row.meal_name}', '${row.category}', '${row.cover_url || ''}', '${row.status}')">编辑</button>
+                    <button class="btn btn-secondary" onclick="deleteDish('${row.meal_name}')">下架</button>
+                </td>
+            </tr>
+        `).join('');
+    });
+}
+
+function fillDish(name, category, cover, status) {
+    document.getElementById('dishNameInput').value = name;
+    document.getElementById('dishCategoryInput').value = category;
+    document.getElementById('coverUrlInput').value = cover;
+    document.getElementById('dishStatusInput').value = status || '上架';
+}
+
+function saveDish() {
+    fetch('/api/admin/dish', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            meal_name: document.getElementById('dishNameInput').value,
+            category: document.getElementById('dishCategoryInput').value,
+            cover_url: document.getElementById('coverUrlInput').value,
+            status: document.getElementById('dishStatusInput').value
+        })
+    }).then(r => r.json()).then(() => { loadDishes(); loadDashboard(); });
+}
+
+function uploadCover() {
+    fetch('/api/admin/cover', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            meal_name: document.getElementById('dishNameInput').value,
+            cover_url: document.getElementById('coverUrlInput').value
+        })
+    }).then(r => r.json()).then(() => { loadDishes(); loadDashboard(); });
+}
+
+function deleteDish(name) {
+    fetch(`/api/admin/dish/${encodeURIComponent(name)}`, {method: 'DELETE'})
+        .then(r => r.json()).then(() => { loadDishes(); loadDashboard(); });
+}
+
+function verifyJwt() {
+    fetch('/api/auth/verify').then(r => r.json()).then(d => {
+        document.getElementById('jwtResult').textContent = d.valid ? `JWT 校验通过：${d.payload.role}` : 'JWT 校验失败';
+    });
+}
+
+loadDashboard();
+loadCategories();
+loadDishes();
+</script>
+{% endblock %}
+
+
